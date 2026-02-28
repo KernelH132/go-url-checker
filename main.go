@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"time"
 )
 
 func main() {
+	start := time.Now()
 	urls := []string{
 		"https://gobyexample.com/",
 		"https://youtuccbe.com/",
@@ -14,7 +16,9 @@ func main() {
 
 	working, broken := urlStatus(urls)
 
-	fmt.Printf("%d Working\n%d. Not working\n.", len(working), len(broken))
+	fmt.Printf("%d Working\n%d. Not working.\n", len(working), len(broken))
+	end := time.Since(start)
+	fmt.Printf("Program completed in %v.\n", end)
 
 }
 
