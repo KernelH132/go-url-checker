@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -10,53 +11,46 @@ func main() {
 	start := time.Now()
 	urls := []string{
 		"https://gobyexample.com/",
-		"https://youtuccbe.com/",
-		"https://spotify.com/",
+		"https://youtube.com/",
+		"http://google.com",
 	}
 
-	working, broken := urlStatus(urls)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var working []string
+	var broken []string
 
-	fmt.Printf("%d Working\n%d. Not working.\n", len(working), len(broken))
-	end := time.Since(start)
-	fmt.Printf("Program completed in %v.\n", end)
+	for _, url := range urls {
 
-}
+		wg.Add(1)
 
-func urlStatus(u []string) ([]string, []string) {
+		go func(u string) {
+			defer wg.Done()
 
-	var (
-		workingURL    []string
-		notWorkingURL []string
-	)
+			fmt.Printf("Checking: %s...\n", u)
 
-	fmt.Println("Porcessing...")
+			resp, err := http.Get(u)
 
-	totalURL := len(u)
-
-	for i, url := range u {
-		fmt.Printf("(%1d/%d) checking... %s", i+1, totalURL, url)
-		resp, err := http.Get(url)
-
-		if err != nil {
-			fmt.Printf("Error: %v\n", err)
-			notWorkingURL = append(notWorkingURL, url)
-			continue
-		}
-
-		defer resp.Body.Close()
-
-		fmt.Printf("Process done with exit status code: %v.\n", resp.StatusCode)
-
-		if resp.StatusCode == http.StatusOK {
-			workingURL = append(workingURL, url)
-
-		} else {
-			notWorkingURL = append(notWorkingURL, url)
-		}
-
+			mu.Lock()
+			if err != nil {
+				fmt.Printf("Error checking %s: %v\n", u, err)
+				broken = append(broken, u)
+			} else {
+				defer resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					working = append(working, u)
+				} else {
+					broken = append(broken, u)
+				}
+				fmt.Printf("Finished %s with code: %d\n", u, resp.StatusCode)
+			}
+			mu.Unlock()
+		}(url)
 	}
 
-	fmt.Println("Done.")
+	wg.Wait()
 
-	return workingURL, notWorkingURL
+	fmt.Printf("\n--- Results ---\n")
+	fmt.Printf("%d Working\n%d Not working\n", len(working), len(broken))
+	fmt.Printf("Program completed in %v.\n", time.Since(start))
 }
